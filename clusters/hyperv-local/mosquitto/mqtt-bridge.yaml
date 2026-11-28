@@ -17,7 +17,7 @@ data:
       kafka_franz:
         seed_brokers:
           - redpanda-oci.redpanda.svc.cluster.local:19092
-        topic: iot-telemetria
+        topic: '${! if metadata("mqtt_topic").has_suffix("/luminosidade") { "iot-luminosidade" } else { "iot-telemetria" } }'
 ---
 apiVersion: apps/v1
 kind: Deployment
@@ -28,6 +28,8 @@ metadata:
     app: mqtt-redpanda-bridge
 spec:
   replicas: 1
+  strategy:
+    type: Recreate
   selector:
     matchLabels:
       app: mqtt-redpanda-bridge
