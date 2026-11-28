@@ -1,0 +1,67 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: redpanda-to-pg-lum-config
+  namespace: iot
+data:
+  connect.yaml: |
+    input:
+      kafka:
+        addresses: ["redpanda-oci.redpanda.svc.cluster.local:19092"]
+        topics: ["iot-luminosidade"]
+        consumer_group: "cg-postgres-lum-writer"
+        start_from_oldest: true
+
+    pipeline:
+      processors:
+        - bloblang: |
+            if this.claro == null {
+              root = deleted()
+            }
+
+    output:
+      sql_insert:
+        driver: postgres
+        dsn: "postgres://iot_user:IotSenhaSegura2026@iot-postgres:5432/iot_telemetria?sslmode=disable"
+        table: leituras_luminosidade
+        columns: ["criado_em", "device", "claro", "status"]
+        args_mapping: |
+          root = [ now(), this.device, this.claro, this.status ]
+        conn_max_open: 5
+        conn_max_idle: 2
+        init_statement: |
+          CREATE TABLE IF NOT EXISTS leituras_luminosidade (
+            id SERIAL PRIMARY KEY,
+            criado_em TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+            device TEXT NOT NULL,
+            claro INTEGER NOT NULL,
+            status TEXT NOT NULL
+          );
+          CREATE INDEX IF NOT EXISTS idx_lum_criado_em ON leituras_luminosidade (criado_em DESC);
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: redpanda-to-pg-lum
+  namespace: iot
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: redpanda-to-pg-lum
+  template:
+    metadata:
+      labels:
+        app: redpanda-to-pg-lum
+    spec:
+      containers:
+        - name: connect
+          image: docker.redpanda.com/redpandadata/connect:latest
+          args: ["run", "/etc/connect/connect.yaml"]
+          volumeMounts:
+            - name: config
+              mountPath: /etc/connect
+      volumes:
+        - name: config
+          configMap:
+            name: redpanda-to-pg-lum-config

@@ -12,6 +12,13 @@ data:
         consumer_group: "cg-postgres-writer"
         start_from_oldest: true
 
+    pipeline:
+      processors:
+        - bloblang: |
+            if this.temperatura == null {
+              root = deleted()
+            }
+
     output:
       sql_insert:
         driver: postgres
