@@ -17,7 +17,7 @@ data:
       kafka_franz:
         seed_brokers:
           - redpanda-oci.redpanda.svc.cluster.local:19092
-        topic: '${! if metadata("mqtt_topic").has_suffix("/luminosidade") { "iot-luminosidade" } else if metadata("mqtt_topic").has_suffix("/vibracao") { "iot-vibracao" } else { "iot-telemetria" } }'
+        topic: '${! match { metadata("mqtt_topic").has_suffix("/luminosidade") => "iot-luminosidade", metadata("mqtt_topic").has_suffix("/vibracao") => "iot-vibracao", _ => "iot-telemetria" } }'
 ---
 apiVersion: apps/v1
 kind: Deployment
